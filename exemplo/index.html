@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-tema="floresta">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aurélia · cacau de origem (marca fictícia)</title>
+<meta name="description" content="Demo de site cinematográfico de rolagem: sequência de quadros no canvas com GSAP ScrollTrigger e Lenis.">
+<link rel="preload" as="image" href="quadros/001.webp" type="image/webp">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/instrument-serif@5.3.0/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/instrument-serif@5.3.0/400-italic.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/inter@5.3.0/index.css">
+<style>
+  /* 3 temas, cada um com 3 cores na regra 60-30-10: fundo 60 · superfície/produto 30 · destaque 10 */
+  :root, [data-tema="floresta"] {
+    --fundo: #14382b; --superficie: #1d4a39; --texto: #f4ebdd; --texto-2: #d6cbb8;
+    --destaque: #d9a441; --sobre-destaque: #1a1208; --linha: rgba(244,235,221,.18);
+  }
+  [data-tema="creme"] {
+    --fundo: #f4ece0; --superficie: #e8dcc8; --texto: #2a1a10; --texto-2: #5b4636;
+    --destaque: #7a4e0e; --sobre-destaque: #fff8ec; --linha: rgba(42,26,16,.18);
+  }
+  [data-tema="noite"] {
+    --fundo: #0b0b0c; --superficie: #19191b; --texto: #ffffff; --texto-2: #d4d4d8;
+    --destaque: #ffd23f; --sobre-destaque: #0b0b0c; --linha: rgba(255,255,255,.22);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html { background: var(--fundo); color: var(--texto); transition: background-color .4s, color .4s; }
+  body { font-family: 'Inter Variable', system-ui, sans-serif; font-size: 1rem; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  .serif { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; letter-spacing: -.01em; }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--destaque); outline-offset: 4px; border-radius: 4px; }
+
+  /* Marca centralizada e discreta; um único controle à direita */
+  .topo { position: fixed; inset: 0 0 auto 0; z-index: 10; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 20px clamp(20px, 4vw, 48px); pointer-events: none; }
+  .marca { grid-column: 2; font-size: .8rem; letter-spacing: .32em; text-transform: uppercase; }
+  .tema { grid-column: 3; justify-self: end; pointer-events: auto; font: inherit; font-size: .8rem; color: var(--texto); background: transparent; border: 1px solid var(--linha); border-radius: 999px; padding: 10px 16px; cursor: pointer; min-height: 44px; }
+  .tema:hover { border-color: var(--texto); }
+
+  /* Cena 1: palco preso, canvas + textos que trocam */
+  #palco { position: relative; height: 100svh; overflow: hidden; }
+  #cena { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .falas { position: absolute; left: clamp(20px, 6vw, 96px); bottom: clamp(48px, 12vh, 140px); width: min(34ch, 30vw); }
+  .fala { position: absolute; left: 0; bottom: 0; }
+  .fala h1, .fala h2 { font-size: clamp(2.4rem, 4.6vw, 5rem); line-height: .95; }
+  .fala p { margin-top: 18px; color: var(--texto-2); max-width: 34ch; }
+  .contador { position: absolute; right: clamp(20px, 4vw, 48px); bottom: clamp(48px, 12vh, 140px); font-size: .8rem; letter-spacing: .2em; color: var(--texto-2); font-variant-numeric: tabular-nums; }
+  .dica { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); font-size: .75rem; letter-spacing: .2em; text-transform: uppercase; color: var(--texto-2); }
+
+  /* Respiro entre cenas */
+  .respiro { min-height: 70svh; display: grid; place-items: center; padding: 15vh 24px; text-align: center; }
+  .respiro p { font-size: clamp(2rem, 4.6vw, 4.2rem); line-height: 1.05; max-width: 18ch; }
+  .respiro em { color: var(--destaque); }
+
+  /* Cena 2: sabores na horizontal */
+  #sabores { height: 100svh; overflow: hidden; position: relative; }
+  .trilho { display: flex; gap: clamp(16px, 3vw, 40px); height: 100%; align-items: center; padding: 0 clamp(20px, 6vw, 96px); width: max-content; }
+  .trilho > header { width: min(38ch, 70vw); flex: none; }
+  .trilho > header h2 { font-size: clamp(2.4rem, 5vw, 4.6rem); line-height: 1; }
+  .trilho > header p { color: var(--texto-2); margin-top: 16px; }
+  .sabor { flex: none; width: clamp(240px, 26vw, 360px); aspect-ratio: 3 / 4.2; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; justify-content: space-between; background: var(--superficie); border: 1px solid var(--linha); position: relative; overflow: hidden; }
+  .sabor::before { content: ""; position: absolute; inset: -30% -30% auto auto; width: 80%; aspect-ratio: 1; border-radius: 50%; background: var(--cor); opacity: .55; filter: blur(8px); }
+  .sabor .num { font-size: .75rem; letter-spacing: .2em; color: var(--texto-2); }
+  .sabor h3 { font-size: clamp(2.2rem, 3.4vw, 3.2rem); line-height: 1; position: relative; }
+  .sabor p { color: var(--texto-2); position: relative; font-size: .95rem; }
+
+  /* Cena 3: fechamento parado */
+  #fim { min-height: 100svh; display: grid; align-content: center; justify-items: center; text-align: center; gap: 28px; padding: 15vh 24px; border-top: 1px solid var(--linha); }
+  #fim h2 { font-size: clamp(3rem, 8vw, 7.5rem); line-height: .9; }
+  #fim p { color: var(--texto-2); max-width: 40ch; }
+  .botao { display: inline-flex; align-items: center; gap: 10px; background: var(--destaque); color: var(--sobre-destaque); text-decoration: none; font-weight: 600; padding: 16px 28px; border-radius: 999px; min-height: 48px; }
+  .botao:hover { filter: brightness(1.08); }
+  footer { padding: 32px 24px; text-align: center; font-size: .8rem; color: var(--texto-2); border-top: 1px solid var(--linha); }
+
+  @media (max-width: 720px) {
+    .falas { width: auto; left: 12px; right: 12px; bottom: 72px; }
+    .fala { right: 0; padding: 20px; border-radius: 16px; background: color-mix(in srgb, var(--fundo) 86%, transparent); backdrop-filter: blur(6px); }
+    .contador { bottom: 24px; right: 20px; }
+    .dica { display: none; }
+  }
+  /* Menos movimento: tudo visível, sem prender */
+  @media (prefers-reduced-motion: reduce) {
+    html { transition: none; }
+    .fala { position: static; margin-top: 24px; }
+    .falas { position: relative; left: auto; bottom: auto; width: auto; padding: 0 24px 48px; }
+    #palco { height: auto; }
+    #cena { position: relative; height: 60svh; }
+    .contador, .dica { display: none; }
+    #sabores { height: auto; overflow-x: auto; padding: 48px 0; }
+  }
+</style>
+</head>
+<body>
+<header class="topo">
+  <span class="marca serif" aria-label="Aurélia, marca fictícia">Aurélia</span>
+  <button class="tema" type="button" aria-label="Trocar tema: floresta">Tema · Floresta</button>
+</header>
+
+<main>
+  <section id="palco" aria-label="Apresentação">
+    <canvas id="cena" role="img" aria-label="Chocolate líquido escorre, forma uma esfera e se abre mostrando um recheio dourado"></canvas>
+    <div class="falas">
+      <div class="fala" data-de="0" data-ate="0.36">
+        <h1 class="serif">A arte de esperar o ponto.</h1>
+        <p>Cacau de origem, derretido devagar até ficar brilhante.</p>
+      </div>
+      <div class="fala" data-de="0.4" data-ate="0.72">
+        <h2 class="serif">Temperado à mão. <em>48 horas.</em></h2>
+        <p>Sem pressa entre uma etapa e outra.</p>
+      </div>
+      <div class="fala" data-de="0.76" data-ate="1.01">
+        <h2 class="serif">Um estalo. Um centro dourado.</h2>
+        <p>Caramelo salgado por dentro de uma casca fina.</p>
+      </div>
+    </div>
+    <span class="contador" aria-hidden="true">01 / 03</span>
+    <span class="dica" aria-hidden="true">Role devagar</span>
+  </section>
+
+  <section class="respiro" aria-label="Manifesto">
+    <p class="serif">Quatro sabores. <em>Nenhum</em> com pressa.</p>
+  </section>
+
+  <section id="sabores" aria-label="Sabores">
+    <div class="trilho">
+      <header>
+        <h2 class="serif">A coleção</h2>
+        <p>Cada barra nasce de um único lote de cacau.</p>
+      </header>
+      <article class="sabor" style="--cor:#c98a2b"><span class="num">01</span><div><h3 class="serif">Âmbar</h3><p>Caramelo salgado e flor de sal.</p></div></article>
+      <article class="sabor" style="--cor:#b5475b"><span class="num">02</span><div><h3 class="serif">Rosa</h3><p>Framboesa e pétalas secas.</p></div></article>
+      <article class="sabor" style="--cor:#d9a441"><span class="num">03</span><div><h3 class="serif">Ouro</h3><p>Avelã tostada e mel de laranjeira.</p></div></article>
+      <article class="sabor" style="--cor:#3d2a5c"><span class="num">04</span><div><h3 class="serif">Noite</h3><p>Café de altitude e cacau 80%.</p></div></article>
+    </div>
+  </section>
+
+  <section id="fim" aria-label="Encomenda">
+    <h2 class="serif">A caixa com os quatro.</h2>
+    <p>R$ 189 · entrega em todo o Brasil em embalagem térmica.</p>
+    <a class="botao" href="#fim">Encomendar a caixa</a>
+  </section>
+</main>
+<footer>Demo do repositório site-cinematografico. Aurélia é uma marca fictícia; quadros gerados por código, sem IA de vídeo.</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.3.30/dist/lenis.min.js"></script>
+<script>
+(() => {
+  // ---------- Temas (3) ----------
+  const temas = [['floresta', 'Floresta'], ['creme', 'Creme'], ['noite', 'Noite']];
+  const botaoTema = document.querySelector('.tema');
+  let atual = 0;
+  try { const salvo = localStorage.getItem('tema'); const i = temas.findIndex(t => t[0] === salvo); if (i >= 0) atual = i; } catch (e) {}
+  function aplicarTema() {
+    const [id, nome] = temas[atual];
+    document.documentElement.dataset.tema = id;
+    botaoTema.textContent = 'Tema · ' + nome;
+    botaoTema.setAttribute('aria-label', 'Trocar tema. Atual: ' + nome);
+    try { localStorage.setItem('tema', id); } catch (e) {}
+  }
+  botaoTema.addEventListener('click', () => { atual = (atual + 1) % temas.length; aplicarTema(); });
+  aplicarTema();
+
+  // ---------- Quadros ----------
+  const TOTAL = 120;
+  const FOCO_X = 0.62;
+  const canvas = document.getElementById('cena');
+  const ctx = canvas.getContext('2d');
+  const quadros = new Array(TOTAL);
+  const estado = { quadro: 0 };
+  const src = (i) => `quadros/${String(i + 1).padStart(3, '0')}.webp`;
+  const menosMovimento = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function carregar(i) {
+    if (quadros[i]) return quadros[i];
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = src(i);
+    img.onload = () => { if (Math.round(estado.quadro) === i) desenhar(); };
+    quadros[i] = img;
+    return img;
+  }
+  function maisProximoPronto(i) {
+    for (let d = 0; d < TOTAL; d++) {
+      for (const j of [i - d, i + d]) {
+        const img = quadros[j];
+        if (img && img.complete && img.naturalWidth) return img;
+      }
+    }
+    return null;
+  }
+  function desenhar() {
+    const img = maisProximoPronto(Math.round(estado.quadro));
+    if (!img) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    let escala, x;
+    if (w >= h) {
+      // Tela deitada: quadro inteiro, um pouco menor e encostado à direita, deixando a esquerda para o texto
+      escala = Math.min(w / img.naturalWidth, h / img.naturalHeight) * 0.92;
+      x = w - img.naturalWidth * escala * 0.97;
+    } else {
+      // Tela em pé: quadro 1,5x a largura da tela, centrado no produto (62% da largura do quadro).
+      // Para celular, o ideal é um conjunto de quadros próprio, em pé (veja docs/04).
+      escala = (w / img.naturalWidth) * 1.5;
+      x = w / 2 - img.naturalWidth * escala * FOCO_X;
+    }
+    const iw = img.naturalWidth * escala, ih = img.naturalHeight * escala;
+    const y = w >= h ? (h - ih) / 2 : h * 0.4 - ih / 2;
+    ctx.clearRect(0, 0, w, h);
+    ctx.drawImage(img, x, y, iw, ih);
+  }
+  // Primeiro quadro antes de tudo; depois espalhados; depois o resto
+  carregar(0).addEventListener('load', desenhar);
+  const ordem = [];
+  for (let passo = 16; passo >= 1; passo = Math.floor(passo / 2)) for (let i = 0; i < TOTAL; i += passo) if (!ordem.includes(i)) ordem.push(i);
+  (function filaDeCarga(k = 0) {
+    if (k >= ordem.length) return;
+    const lote = ordem.slice(k, k + 8).map(carregar);
+    Promise.allSettled(lote.map(img => img.decode ? img.decode() : null)).then(() => filaDeCarga(k + 8));
+  })();
+  addEventListener('resize', desenhar);
+
+  const falas = [...document.querySelectorAll('.fala')];
+  const contador = document.querySelector('.contador');
+
+  if (menosMovimento) {
+    // Um quadro parado (o mais bonito) e todo o texto visível
+    estado.quadro = TOTAL - 1;
+    carregar(TOTAL - 1).addEventListener('load', desenhar);
+    return;
+  }
+
+  // ---------- Rolagem ----------
+  gsap.registerPlugin(ScrollTrigger);
+  const lenis = new Lenis({ autoRaf: false });
+  lenis.on('scroll', ScrollTrigger.update);
+  gsap.ticker.add((t) => lenis.raf(t * 1000));
+  gsap.ticker.lagSmoothing(0);
+
+  falas.forEach((f, i) => gsap.set(f, { autoAlpha: i === 0 ? 1 : 0, y: i === 0 ? 0 : 40 }));
+  let falaAtiva = 0;
+  function trocarFala(p) {
+    const i = falas.findIndex(f => p >= +f.dataset.de && p < +f.dataset.ate);
+    if (i < 0 || i === falaAtiva) return;
+    gsap.to(falas[falaAtiva], { autoAlpha: 0, y: -30, duration: .5, ease: 'power2.out' });
+    gsap.fromTo(falas[i], { autoAlpha: 0, y: 40 }, { autoAlpha: 1, y: 0, duration: .7, ease: 'power3.out' });
+    falaAtiva = i;
+    contador.textContent = String(i + 1).padStart(2, '0') + ' / 03';
+  }
+
+  const celular = matchMedia('(max-width: 720px)').matches;
+  gsap.to(estado, {
+    quadro: TOTAL - 1,
+    ease: 'none',
+    scrollTrigger: {
+      trigger: '#palco', start: 'top top', end: celular ? '+=180%' : '+=300%',
+      scrub: 0.5, pin: true,
+      onUpdate: (st) => trocarFala(st.progress),
+    },
+    onUpdate: desenhar,
+  });
+
+  gsap.from('.respiro p', { autoAlpha: 0, y: 60, ease: 'power3.out', scrollTrigger: { trigger: '.respiro', start: 'top 75%', end: 'top 35%', scrub: 0.6 } });
+
+  const trilho = document.querySelector('.trilho');
+  gsap.to(trilho, {
+    x: () => -(trilho.scrollWidth - innerWidth),
+    ease: 'none',
+    scrollTrigger: { trigger: '#sabores', start: 'top top', end: () => '+=' + (trilho.scrollWidth - innerWidth), scrub: 0.6, pin: true, invalidateOnRefresh: true },
+  });
+})();
+</script>
+</body>
+</html>
